@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10 만들기 연산 왕국 | Make 10 Math Kingdom</title>
+  <!-- Google Fonts: Outfit & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800;900&family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase SDKs (Compat v10 for HTML/JS standalone & Vercel deployment) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+</head>
+<body>
+  <!-- Background Animation Particles -->
+  <div id="bg-particles"></div>
+
+  <div class="app-container">
+    <!-- Header / Status Bar -->
+    <header class="app-header">
+      <div class="logo-area" onclick="app.showScreen('lobby')">
+        <span class="logo-icon">🔮</span>
+        <h1>10 만들기 연산 왕국</h1>
+      </div>
+      <div class="user-stats">
+        <!-- Auth Profile Pill -->
+        <div class="stat-pill auth-pill" id="auth-status-pill" onclick="app.toggleAuthModal()">
+          <span class="stat-icon" id="user-avatar-icon">👤</span>
+          <span id="user-name-text" class="stat-value">로그인</span>
+        </div>
+
+        <div class="stat-pill gold-pill">
+          <span class="stat-icon">🪙</span>
+          <span id="user-gold" class="stat-value">0</span> Gold
+        </div>
+        <div class="stat-pill clear-pill">
+          <span class="stat-icon">⭐</span>
+          <span id="user-clears" class="stat-value">0</span> Clears
+        </div>
+        <button class="btn btn-icon" id="btn-sound-toggle" title="사운드 켜기/끄기">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN SCREENS CONTAINER -->
+    <main class="main-content">
+
+      <!-- 1. LOBBY SCREEN -->
+      <section id="screen-lobby" class="screen active">
+        <div class="hero-banner">
+          <h2 class="hero-title">10을 완성하는 수의 마법사!</h2>
+          <p class="hero-desc">미니게임을 즐기고 골드를 모아 강력한 보스에 도전하세요!</p>
+        </div>
+
+        <!-- Mode Cards Grid -->
+        <div class="game-modes-grid">
+
+          <!-- Mini Game 1 -->
+          <div class="mode-card glass-panel" onclick="app.startMiniGame(1)">
+            <div class="mode-badge">25초 제한</div>
+            <div class="mode-icon">🫧</div>
+            <h3>짝궁 버블 팡팡</h3>
+            <p>화면에 떠다니는 숫자 버블 중 합이 10이 되는 짝궁을 클릭하세요!</p>
+            <div class="reward-info">보상: 🪙 최대 50+ Gold</div>
+            <button class="btn btn-primary btn-sparkle">플레이 시작</button>
+          </div>
+
+          <!-- Mini Game 2 -->
+          <div class="mode-card glass-panel" onclick="app.startMiniGame(2)">
+            <div class="mode-badge">25초 제한</div>
+            <div class="mode-icon">🃏</div>
+            <h3>카드 기억 짝맞추기</h3>
+            <p>숨겨진 카드를 뒤집어 합이 10이 되는 카드 짝을 찾아내세요!</p>
+            <div class="reward-info">보상: 🪙 최대 60+ Gold</div>
+            <button class="btn btn-primary btn-sparkle">플레이 시작</button>
+          </div>
+
+          <!-- Mini Game 3 -->
+          <div class="mode-card glass-panel" onclick="app.startMiniGame(3)">
+            <div class="mode-badge">25초 제한</div>
+            <div class="mode-icon">🧩</div>
+            <h3>10 프레임 블록 드롭</h3>
+            <p>숫자 블록을 조합하여 10칸 프레임을 딱 맞게 채우세요!</p>
+            <div class="reward-info">보상: 🪙 최대 70+ Gold</div>
+            <button class="btn btn-primary btn-sparkle">플레이 시작</button>
+          </div>
+
+          <!-- Boss Challenge Card -->
+          <div class="mode-card boss-card glass-panel" onclick="app.startBossChallenge()">
+            <div class="mode-badge boss-badge">입장료 100 Gold</div>
+            <div class="mode-icon boss-icon-anim">👾</div>
+            <h3>대마왕 10 문제 보스전</h3>
+            <p>10을 만드는 10문제를 가장 빠르게 해치우고 최단시간 기록을 세우세요!</p>
+            <div class="reward-info highlight-reward">🏆 명예의 전당 타임어택 등록</div>
+            <button class="btn btn-danger btn-pulse" id="btn-boss-start">보스에게 도전 (100G)</button>
+          </div>
+
+        </div>
+
+        <!-- Hall of Fame Quick Access Button -->
+        <div class="lobby-footer">
+          <button class="btn btn-gold btn-lg" onclick="app.showScreen('hall-of-fame')">
+            🏆 명예의 전당 (Top 10) 보러가기
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. MINI GAME SCREEN -->
+      <section id="screen-game" class="screen">
+        <div class="game-header">
+          <button class="btn btn-secondary" onclick="app.quitGame()">Exit</button>
+          <div class="game-title-badge" id="game-title-text">미니게임 1</div>
+          <div class="game-timer-container">
+            <span class="timer-label">남은 시간</span>
+            <div class="timer-bar-bg">
+              <div id="timer-bar-fill" class="timer-bar-fill"></div>
+            </div>
+            <span id="timer-text" class="timer-number">25</span>s
+          </div>
+          <div class="game-score-badge">
+            점수: <span id="game-score">0</span>
+          </div>
+        </div>
+
+        <!-- Game Area Canvas / Playground Container -->
+        <div class="game-playground glass-panel" id="game-playground">
+          <!-- Dynamic Mini-game contents will be rendered here via app.js -->
+        </div>
+      </section>
+
+      <!-- 3. BOSS BATTLE SCREEN -->
+      <section id="screen-boss" class="screen">
+        <div class="boss-stage-container">
+          <!-- Boss Visual Banner -->
+          <div class="boss-character-area glass-panel">
+            <div class="boss-hp-container">
+              <div class="boss-name-tag">👾 10의 연산 마왕 (HP: <span id="boss-hp-text">10</span>/10)</div>
+              <div class="hp-bar-bg">
+                <div id="boss-hp-fill" class="hp-bar-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+
+            <div class="boss-avatar-wrapper">
+              <div class="boss-avatar" id="boss-avatar">👾</div>
+              <div class="boss-speech-bubble" id="boss-speech">
+                "10을 만드는 문제 10개를 감히 모두 풀 수 있겠느냐!"
+              </div>
+            </div>
+
+            <div class="boss-stopwatch">
+              ⏱️ 경과 시간: <span id="boss-timer">0.00</span>초
+            </div>
+          </div>
+
+          <!-- Boss Question Box -->
+          <div class="boss-quiz-box glass-panel">
+            <div class="quiz-progress" id="quiz-progress-text">문제 1 / 10</div>
+            <div class="quiz-equation-display" id="quiz-equation">
+              7 + <span class="blank-box">?</span> = 10
+            </div>
+
+            <!-- Answer Options Grid -->
+            <div class="answer-options-grid" id="answer-options">
+              <!-- Options rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. HALL OF FAME SCREEN -->
+      <section id="screen-hall-of-fame" class="screen">
+        <div class="hall-container glass-panel">
+          <div class="hall-header">
+            <h2>🏆 명예의 전당 (Hall of Fame)</h2>
+            <button class="btn btn-secondary" onclick="app.showScreen('lobby')">로비로 돌아가기</button>
+          </div>
+
+          <!-- Leaderboard Category Tabs -->
+          <div class="hall-tabs">
+            <button class="tab-btn active" onclick="app.switchHallTab('gold')" id="tab-gold">🥇 골드 부자 Top 10</button>
+            <button class="tab-btn" onclick="app.switchHallTab('clears')" id="tab-clears">🏆 미니게임 마스터 Top 10</button>
+            <button class="tab-btn" onclick="app.switchHallTab('time')" id="tab-time">⚡ 보스 타임어택 Top 10</button>
+          </div>
+
+          <!-- Leaderboard Table -->
+          <div class="leaderboard-table-wrapper">
+            <table class="leaderboard-table">
+              <thead>
+                <tr>
+                  <th>순위</th>
+                  <th>닉네임</th>
+                  <th id="th-score-label">기록</th>
+                  <th>등록일</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboard-body">
+                <!-- Dynamically filled -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- GAME OVER / RESULT MODAL -->
+  <div id="modal-result" class="modal-backdrop hidden">
+    <div class="modal-content glass-panel">
+      <div class="modal-icon" id="modal-icon">🎉</div>
+      <h2 id="modal-title">게임을 클리어했습니다!</h2>
+      <p id="modal-message">획득 점수: 120점</p>
+      
+      <div class="modal-reward-box">
+        <span>획득 골드:</span>
+        <strong id="modal-gold-earned">+ 50 G</strong>
+      </div>
+
+      <!-- Nickname Input Form for Hall of Fame -->
+      <div id="nickname-input-group" class="nickname-input-group hidden">
+        <p class="nickname-prompt">✨ 신기록 달성! 명예의 전당에 닉네임을 남기세요:</p>
+        <input type="text" id="player-nickname-input" placeholder="닉네임 (최대 8자)" maxlength="8">
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-modal-confirm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE AUTH & CONFIG MODAL -->
+  <div id="modal-auth" class="modal-backdrop hidden">
+    <div class="modal-content glass-panel">
+      <div class="modal-icon">🔥</div>
+      <h2>파이어베이스 계정 & 설정</h2>
+      <p id="auth-user-desc">Firebase 연동으로 전 세계 유저와 명예의 전당을 공유하세요!</p>
+
+      <div id="auth-actions-area" style="display:flex; flex-direction:column; gap:12px; margin: 20px 0;">
+        <button class="btn btn-primary" id="btn-google-login">🌐 구글 계정으로 로그인</button>
+        <button class="btn btn-secondary" id="btn-guest-login">👤 익명 게스트로 시작</button>
+        <button class="btn btn-secondary" id="btn-logout" style="display:none; background:var(--accent-danger);">🚪 로그아웃</button>
+      </div>
+
+      <details style="text-align:left; font-size:0.85rem; color:var(--text-muted); margin-top:16px;">
+        <summary style="cursor:pointer; font-weight:700; color:var(--accent-cyan);">⚙️ Firebase API 키 직입력 설정 (선택사항)</summary>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+          <input type="text" id="cfg-api-key" placeholder="API Key" style="padding:6px; background:rgba(0,0,0,0.3); border:1px solid #555; color:#fff;">
+          <input type="text" id="cfg-proj-id" placeholder="Project ID" style="padding:6px; background:rgba(0,0,0,0.3); border:1px solid #555; color:#fff;">
+          <button class="btn btn-gold btn-sm" id="btn-save-firebase-cfg" style="padding:6px;">설정 저장 및 초기화</button>
+        </div>
+      </details>
+
+      <div class="modal-actions" style="margin-top:20px;">
+        <button class="btn btn-secondary" onclick="app.toggleAuthModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
